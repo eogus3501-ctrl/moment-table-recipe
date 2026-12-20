@@ -1,0 +1,10 @@
+{
+  "name": "모먼트테이블 레시피 계산기",
+  "short_name": "모먼트 레시피",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#f7f5f0",
+  "lang": "ko"
+}
