@@ -32,6 +32,36 @@ $('groups').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dat
 $('targetQty').oninput=renderOutput;$('targetUnit').oninput=renderOutput;
 $('toggleEditor').onclick=()=>{$('editor').classList.toggle('hidden');$('toggleEditor').textContent=$('editor').classList.contains('hidden')?'펼치기':'접기';};
 $('backup').onclick=()=>{const blob=new Blob([JSON.stringify({app:'MomentTableRecipe',version:3,recipes},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='moment-table-recipes-backup.json';a.click();URL.revokeObjectURL(a.href);};
-$('restore').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const list=Array.isArray(data)?data:data.recipes;if(!Array.isArray(list))throw Error('형식 오류');if(confirm('현재 레시피 목록을 백업 파일의 내용으로 교체할까요?')){recipes=list;selected=-1;saveAll();renderList();renderOutput();alert('백업을 가져왔습니다.');}}catch(err){alert('백업 파일을 읽을 수 없습니다.');}e.target.value='';};
+function normalizeImportedRecipe(r,i){
+ if(!r||typeof r!=='object')throw Error((i+1)+'번째 레시피 데이터가 올바르지 않습니다.');
+ let groups=[];
+ if(Array.isArray(r.groups)){
+  groups=r.groups.map(g=>({name:String(g.name||'기본 재료'),items:(Array.isArray(g.items)?g.items:[]).map(it=>({name:String(it.name||''),amount:it.amount==null?'':String(it.amount),unit:String(it.unit||'g')}))}));
+ }else if(Array.isArray(r.items)){
+  const map=new Map();
+  r.items.forEach(it=>{const name=String(it.group||'기본 반죽').trim()||'기본 반죽';if(!map.has(name))map.set(name,[]);map.get(name).push({name:String(it.name||''),amount:it.amount==null?'':String(it.amount),unit:String(it.unit||'g')});});
+  groups=Array.from(map,([name,items])=>({name,items}));
+ }else throw Error((i+1)+'번째 레시피에 재료 목록이 없습니다.');
+ return {id:r.id??(Date.now()+i),name:String(r.name||r.title||('레시피 '+(i+1))),baseQty:Math.max(0.001,Number(r.baseQty??r.baseCount??r.baseQuantity)||1),baseUnit:String(r.baseUnit||r.unit||'개'),groups:groups.length?groups:[{name:'기본 재료',items:[]}]};
+}
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const data=JSON.parse(reader.result);const list=Array.isArray(data)?data:data.recipes;
+   if(!Array.isArray(list)||!list.length)throw Error('레시피 데이터가 없거나 형식이 올바르지 않습니다.');
+   const normalized=list.map(normalizeImportedRecipe);
+   if(confirm('현재 레시피 목록을 백업 파일의 '+normalized.length+'개 레시피로 교체할까요?')){
+    recipes=normalized;selected=0;saveAll();editorLoad(recipes[0]);renderList();renderOutput();
+    alert('레시피 '+recipes.length+'개를 가져왔습니다.');
+   }
+  }catch(err){alert('백업 파일을 읽을 수 없습니다: '+err.message);}
+  finally{$('file').value='';}
+ };
+ reader.onerror=()=>{alert('파일을 읽지 못했습니다.');$('file').value='';};
+ reader.readAsText(file,'UTF-8');
+};
 renderList();if(recipes.length){selected=0;editorLoad(recipes[0]);renderList();renderOutput();}else editorLoad(blank());
 </script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script></body></html>
